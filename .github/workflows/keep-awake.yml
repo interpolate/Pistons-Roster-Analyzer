@@ -1,0 +1,45 @@
+# Keeps the decatur-exemptions Supabase project from pausing on the Free plan.
+# Three times a day it runs the site's own address check, the same request the
+# address box on the site sends, using Decatur City Hall's address.
+# A red X in the Actions tab (and an email from GitHub) means the check failed,
+# which usually means the database is paused.
+#
+# Put this file in a GitHub repo at:  .github/workflows/keep-awake.yml
+
+name: Keep database awake
+
+on:
+  schedule:
+    # Times are UTC: about 11:17pm, 7:17am and 3:17pm in Decatur.
+    - cron: "17 4,12,20 * * *"
+  workflow_dispatch: # adds a "Run workflow" button for a manual test
+
+jobs:
+  address-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run the site's address check
+        env:
+          LOOKUP_URL: https://kwmfcuwqplcfruolrjhz.supabase.co/functions/v1/lookup
+          # Public publishable key (the same kind the website uses). Not a secret.
+          PUBLISHABLE_KEY: sb_publishable_dTH3H_PpTNjjgNhFgKS37w_Sp4TADNp
+        run: |
+          set -u
+          resp=$(curl -sS --max-time 60 -w '\n%{http_code}' -X POST "$LOOKUP_URL" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $PUBLISHABLE_KEY" \
+            -d '{"q":"509 N McDonough St"}') || { echo "Could not reach the address check."; exit 1; }
+          code=$(printf '%s' "$resp" | tail -n1)
+          body=$(printf '%s' "$resp" | sed '$d')
+          echo "HTTP $code"
+          echo "$body"
+          if [ "$code" != "200" ]; then
+            echo "The address check did not answer normally. The database may be paused."
+            exit 1
+          fi
+          if printf '%s' "$body" | grep -q '"status":"error"'; then
+            echo "The address check answered with an error."
+            exit 1
+          fi
+          echo "Database answered. All good."
