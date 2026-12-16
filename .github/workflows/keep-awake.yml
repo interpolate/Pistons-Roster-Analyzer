@@ -1,5 +1,5 @@
 # Keeps the decatur-exemptions Supabase project from pausing on the Free plan.
-# Three times a day it runs the site's own address check, the same request the
+# Every 2 hours it runs the site's own address check, the same request the
 # address box on the site sends, using Decatur City Hall's address.
 # A red X in the Actions tab (and an email from GitHub) means the check failed,
 # which usually means the database is paused.
@@ -10,8 +10,9 @@ name: Keep database awake
 
 on:
   schedule:
-    # Times are UTC: about 11:17pm, 7:17am and 3:17pm in Decatur.
-    - cron: "17 4,12,20 * * *"
+    # Times are UTC: every 2 hours at 17 past. GitHub skips many timed runs,
+    # so more tries make at least one visit a week very likely.
+    - cron: "17 */2 * * *"
   workflow_dispatch: # adds a "Run workflow" button for a manual test
 
 jobs:
